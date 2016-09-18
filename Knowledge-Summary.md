@@ -392,3 +392,425 @@ public FutureTask(Runnable runnable, V result) {
 [根据一次故障排查了解负载均衡、会话保持](http://virtualadc.blog.51cto.com/3027116/1152845)
 
 * 作用：保证同一用户相关连的访问请求会被分配到同一台服务器上 
+
+##AOP
+
+[Spring AOP深入剖析](http://www.tuicool.com/articles/QNny6r)
+
+Spring的AOP为动态AOP，基于**JDK动态代理技术**和**CGLIB动态字节码增强技术**
+
+###JDK动态代理
+
+[JVM注解@CallSensitive](http://blog.csdn.net/hel_wor/article/details/50199797)
+
+* 主要使用到 InvocationHandler 接口和 Proxy.newProxyInstance() 方法
+* JDK动态代理要求被代理类实现一个接口，只有接口中的方法才能够被代理
+* 其方法是将被代理对象注入到一个中间对象，而中间对象实现InvocationHandler接口，在实现该接口时，可以在被代理对象调用它的方法时，在调用的前后插入一些代码
+* Proxy.newProxyInstance()能够利用中间对象来生产代理对象
+* 插入的代码就是切面代码。所以使用JDK动态代理可以实现AOP
+
+####代码示例：
+* 被代理对象实现的接口，只有接口中的方法才能够被代理：
+
+```
+public interface UserService {
+    public void addUser(User user);
+    public User getUser(int id);
+}
+```
+
+* 被代理对象
+
+```
+public class UserServiceImpl implements UserService {
+  public void addUser(User user) {
+    System.out.println("add user into database.");
+  }
+  public User getUser(int id) {
+    User user = new User();
+    user.setId(id);
+    System.out.println("getUser from database.");
+    return user;
+  }
+}
+```
+
+* 代理中间类
+
+```
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+public class ProxyUtil implements InvocationHandler {
+  private Object target;	// 被代理的对象
+  public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+    System.out.println("do sth before....");
+    Object result =  method.invoke(target, args);
+    System.out.println("do sth after....");
+    return result;
+  }
+  ProxyUtil(Object target){
+    this.target = target;
+  }
+  public Object getTarget() {
+    return target;
+  }
+  public void setTarget(Object target) {
+    this.target = target;
+  }
+}
+```
+
+* 测试
+
+```
+import java.lang.reflect.Proxy;
+import net.aazj.pojo.User;
+public class ProxyTest {
+  public static void main(String[] args){
+    Object proxyedObject = new UserServiceImpl();	// 被代理的对象
+    ProxyUtil proxyUtils = new ProxyUtil(proxyedObject);
+    // 生成代理对象，对被代理对象的这些接口进行代理：UserServiceImpl.class.getInterfaces()
+    UserService proxyObject = (UserService) Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(), 
+          UserServiceImpl.class.getInterfaces(), proxyUtils);
+    proxyObject.getUser(1);
+    proxyObject.addUser(new User());
+  }
+}
+```
+
+###CGLIB
+* 字节码生成技术实现AOP，其实就是继承被代理对象，然后Override需要被代理的方法
+* 因为需要Override被代理对象的方法，所以自然CGLIB技术实现AOP时，就必须要求需要被代理的方法不能是final方法
+
+```
+import java.lang.reflect.Method;
+import net.sf.cglib.proxy.Enhancer;
+import net.sf.cglib.proxy.MethodInterceptor;
+import net.sf.cglib.proxy.MethodProxy;
+public class CGProxy implements MethodInterceptor{
+  private Object target;	// 被代理对象
+  public CGProxy(Object target){
+    this.target = target;
+  }
+  public Object intercept(Object arg0, Method arg1, Object[] arg2, MethodProxy proxy) throws Throwable {
+    System.out.println("do sth before....");
+    Object result = proxy.invokeSuper(arg0, arg2);
+    System.out.println("do sth after....");
+    return result;
+  }
+  public Object getProxyObject() {
+    Enhancer enhancer = new Enhancer();
+    enhancer.setSuperclass(this.target.getClass());	// 设置父类
+    // 设置回调
+    enhancer.setCallback(this);	// 在调用父类方法时，回调 this.intercept()
+    // 创建代理对象
+    return enhancer.create();
+  }
+}
+```
+
+* 测试
+
+```
+public class CGProxyTest {
+  public static void main(String[] args){
+    Object proxyedObject = new UserServiceImpl();	// 被代理的对象
+    CGProxy cgProxy = new CGProxy(proxyedObject);
+    UserService proxyObject = (UserService) cgProxy.getProxyObject();
+    proxyObject.getUser(1);
+    proxyObject.addUser(new User());
+  }
+}
+```
+
+* 它的原理是生成一个父类 enhancer.setSuperclass(this.target.getClass()) 的子类 enhancer.create()
+* 然后对父类的方法进行拦截enhancer.setCallback(this)
+* 最后对父类的方法进行覆盖，所以父类方法不能是final的
+
+###从Spring AOP源码理解AOP
+
+####默认AOP代理工厂源码
+
+```
+@SuppressWarnings("serial")
+public class DefaultAopProxyFactory implements AopProxyFactory, Serializable {
+  @Override
+  public AopProxy createAopProxy(AdvisedSupport config) throws AopConfigException {
+    if (config.isOptimize() || config.isProxyTargetClass() || hasNoUserSuppliedProxyInterfaces(config)) {
+      Class<?> targetClass = config.getTargetClass();
+      if (targetClass == null) {
+        throw new AopConfigException("TargetSource cannot determine target class: " +
+            "Either an interface or a target is required for proxy creation.");
+      }
+      if (targetClass.isInterface()) {
+        return new JdkDynamicAopProxy(config);
+      }
+      return new ObjenesisCglibAopProxy(config);
+    }
+    else {
+      return new JdkDynamicAopProxy(config);
+    }
+  }
+```
+
+####如何决定使用JDK动态代理还是CGLIB来实现AOP
+
+```
+if (targetClass.isInterface()) {
+    return new JdkDynamicAopProxy(config);
+}
+return new ObjenesisCglibAopProxy(config);
+```
+
+* 如果被代理对象实现了接口，那么使用JDK动态代理技术来实现AOP，否则使用CGLIB来实现AOP,默认则是使用JDK动态代理来实现AOP
+
+####JdkDynamicAopProxy的实现
+```
+final class JdkDynamicAopProxy implements AopProxy, InvocationHandler, Serializable {	
+@Override
+public Object getProxy(ClassLoader classLoader) {
+  if (logger.isDebugEnabled()) {
+    logger.debug("Creating JDK dynamic proxy: target source is " + this.advised.getTargetSource());
+  }
+  Class<?>[] proxiedInterfaces = AopProxyUtils.completeProxiedInterfaces(this.advised);
+  findDefinedEqualsAndHashCodeMethods(proxiedInterfaces);
+  return Proxy.newProxyInstance(classLoader, proxiedInterfaces, this);
+}
+```
+
+###SpringAOP的配置
+
+####使用\<aop:config\>标签在xml中进行配置
+
+* 下面是一个典型的事务型AOP的配置
+
+```
+<tx:advice id="transactionAdvice" transaction-manager="transactionManager"?>
+  <tx:attributes >
+    <tx:method name="add*" propagation="REQUIRED" />
+    <tx:method name="append*" propagation="REQUIRED" />
+    <tx:method name="insert*" propagation="REQUIRED" />
+    <tx:method name="save*" propagation="REQUIRED" />
+    <tx:method name="update*" propagation="REQUIRED" />
+    <tx:method name="get*" propagation="SUPPORTS" />
+    <tx:method name="find*" propagation="SUPPORTS" />
+    <tx:method name="load*" propagation="SUPPORTS" />
+    <tx:method name="search*" propagation="SUPPORTS" />
+    <tx:method name="*" propagation="SUPPORTS" />
+  </tx:attributes>
+</tx:advice>
+<aop:config>
+  <aop:pointcut id="transactionPointcut" expression="execution(* net.aazj.service..*Impl.*(..))" />
+  <aop:advisor pointcut-ref="transactionPointcut" advice-ref="transactionAdvice" />
+</aop:config>
+```
+
+* 普通的AOP配置
+
+```
+<bean id="aspectBean" class="net.aazj.aop.DataSourceInterceptor"/>
+<aop:config>
+  <aop:aspect id="dataSourceAspect" ref="aspectBean">
+    <aop:pointcut id="dataSourcePoint" expression="execution(public * net.aazj.service..*.getUser(..))" />
+    <aop:pointcut expression="" id=""/>
+    <aop:before method="before" pointcut-ref="dataSourcePoint"/>
+    <aop:after method=""/>
+    <aop:around method=""/>
+  </aop:aspect>
+</aop:config>
+```
+
+* \<aop:aspect\> 配置一个切面;
+* \<aop:pointcut\>配置一个切点，基于切点表达式;
+* \<aop:before\>,\<aop:after\>,\<aop:around\>定义不同类型的advise;
+* aspectBean是切面的处理bean：
+
+```
+public class DataSourceInterceptor {
+    public void before(JoinPoint jp) {
+        DataSourceTypeManager.set(DataSources.SLAVE);
+    }
+}
+```
+
+####基于注解和@Aspect风格的AOP配置
+
+* 事务型AOP：
+* 首先启用基于注解的事务配置
+
+```
+<!-- 使用annotation定义事务 -->
+<tx:annotation-driven transaction-manager="transactionManager" />
+```
+
+* 扫描Service包
+
+```
+<context:component-scan base-package="net.aazj.service,net.aazj.aop" />
+```
+
+* 在service上进行注解：
+
+```
+@Service("userService")
+@Transactional
+public class UserServiceImpl implements UserService{
+  @Autowired
+  private UserMapper userMapper;
+  @Transactional (readOnly=true)
+  public User getUser(int userId) {
+    System.out.println("in UserServiceImpl getUser");
+    System.out.println(DataSourceTypeManager.get());
+    return userMapper.getUser(userId);
+  }
+  public void addUser(String username){
+    userMapper.addUser(username);
+//		int i = 1/0;	// 测试事物的回滚
+  }
+  public void deleteUser(int id){
+    userMapper.deleteByPrimaryKey(id);
+//		int i = 1/0;	// 测试事物的回滚
+  }
+  @Transactional (rollbackFor = BaseBusinessException.class)
+  public void addAndDeleteUser(String username, int id) throws BaseBusinessException{
+    userMapper.addUser(username);
+    this.m1();
+    userMapper.deleteByPrimaryKey(id);
+  }
+  private void m1() throws BaseBusinessException {
+    throw new BaseBusinessException("xxx");
+  }
+  public int insertUser(User user) {
+    return this.userMapper.insert(user);
+  }
+}
+```
+
+* 这种事务配置方式，不需要手动书写pointcut表达式，而是在需要事务的类或方法上上进行注解。但是如果我们自己来写切面的代码时，还是要写pointcut表达式
+* 首先扫描@Aspect注解定义的切面：
+
+```
+<context:component-scan base-package="net.aazj.aop" />
+```
+
+* 切面代码
+
+```
+@Aspect	// for aop
+@Component // for auto scan
+@Order(0)  
+public class DataSourceInterceptor {
+  @Pointcut("execution(public * net.aazj.service..*.get*(..))")
+  public void dataSourceSlave(){};
+  @Before("dataSourceSlave()")
+  public void before(JoinPoint jp) {
+    DataSourceTypeManager.set(DataSources.SLAVE);
+  }
+}
+```
+
+
+* @Aspect注解用来定义一个切面
+* @Component是配合\<context:component-scan/>进行扫描
+* 其中@Order注解是spring 4.2引入的新特性,用来调整配置类的加载顺序，@Order定义了该切面切入的顺序，因为在同一个切点，可能同时存在多个切面，那么在这多个切面之间就存在一个执行顺序的问题。该例子是一个切换数据源的切面，那么他应该在事务处理切面之前执行，所以使用 @Order(0)来确保先切换数据源，然后加入事务处理。@Order的参数越小，优先级越高，默认的优先级最低；
+
+```
+/**
+ * Annotation that defines ordering. The value is optional, and represents order value
+ * as defined in the {@link Ordered} interface. Lower values have higher priority.
+ * The default value is {@code Ordered.LOWEST_PRECEDENCE}, indicating
+ * lowest priority (losing to any other specified order value).
+ */
+@Retention(RetentionPolicy.RUNTIME)
+@Target({ElementType.TYPE, ElementType.METHOD, ElementType.FIELD})
+public @interface Order {
+    /**
+     * The order value. Default is {@link Ordered#LOWEST_PRECEDENCE}.
+     * @see Ordered#getOrder()
+     */
+    int value() default Ordered.LOWEST_PRECEDENCE;
+}
+```
+
+###切点表达式
+
+####pointcut语法形式(execution)：
+
+```
+execution(modifiers-pattern? ret-type-pattern declaring-type-pattern? name-pattern(param-pattern)throws-pattern?)
+```
+
+* 带有?号的部分是可选的，所以可以简化成：ret-type-pattern name-pattern(param_pattern)返回类型，方法名称，参数三部分来匹配
+* *表示任意返回类型，任意方法名，任意一个参数类型； 
+* ..连续两个点表示0个或多个包路径，还有0个或多个参数
+* 例子1：
+
+```
+execution(* net.aazj.service..*.get*(..))
+```
+
+* 表示net.aazj.service包或者子包下的以get开头的方法，参数可以是0个或者多个（参数不限）;
+* 例子2：
+
+```
+execution(* net.aazj.service.AccountService.*(..))
+```
+
+* 表示AccountService接口下的任何方法，参数不限；
+* 类名和包路径是一起来处理的，并没有进行区分，因为类名也是包路径的一部分
+* 参数param-pattern： ()表示没有参数，(..)参数不限，(*,String) 第一个参数不限类型，第二参数为String
+
+####within()语法：
+
+* 只能指定(限定)包路径(类名也可以看做是包路径)，表示某个包下或者子包下的所有方法
+
+```
+within(net.aazj.service.*)
+within(net.aazj.service..*)
+within(net.aazj.service.UserServiceImpl.*)
+```
+
+####this()与target()
+
+* this是指代理对象，target是指被代理对象(目标对象)。所以 this()和target()分别限定代理对象的类型和被代理对象的类型：
+
+```
+this(net.aazj.service.UserService) //实现了UserService的代理对象中的所有方法
+target (net.aazj.service.UserService) //实现了UserService的被代理对象中的所有方法
+```
+
+####args()
+
+* 限定方法的参数的类型
+
+```
+args(net.aazj.pojo.User)  //参数为User类型的方法
+```
+
+
+
+##一致性Hash
+
+主要解决分布式系统中的数据迁移问题
+
+[一致性Hash算法](http://blog.csdn.net/cywosp/article/details/23397179/)
+
+[代码实现](http://www.blogjava.net/hello-yun/archive/2012/10/10/389289.html)
+
+[Ketama一致性Hash算法实现](http://langyu.iteye.com/blog/684087)
+
+###判断Hash算法好坏的四个定义
+
+* 平衡性(Balance)：平衡性是指哈希的结果能够尽可能分布到所有的缓存中去，这样可以使得所有的缓冲空间都得到利用。很多哈希算法都能够满足这一条件；
+* 单调性(Monotonicity)：单调性是指如果已经有一些内容通过哈希分派到了相应的缓存中，又有新的缓存加入到系统中。哈希的结果应能够保证原有已分配的内容可以被映射到原有的或者新的缓存中去，而不会被映射到旧的缓存集合中的其他缓存
+* 分散性(Spread)：在分布式环境中，终端有可能看不到所有的缓存，而是只能看到其中的一部分。当终端希望通过哈希过程将内容映射到缓存上时，由于不同终端所见的缓存范围有可能不同，从而导致哈希的结果不一致，最终的结果是相同的内容被不同的终端映射到不同的缓存中。这种情况显然是应该避免的，因为它导致相同内容被存储到不同缓存去，降低了系统存储的效率。分散性的定义就是上述情况发生的严重程度。好的哈希算法应能够尽量避免不一致的情况发生，也就是尽量降低分散性
+* 负载(Load)：负载问题实际上是从另一个角度看待分散性问题。既然不同的终端可能将相同的内容映射到不同的缓存中，那么对于一个特定的缓存而言，也可能被不同的用户映射为不同 的内容。与分散性一样，这种情况也是应当避免的，因此好的哈希算法应能够尽量降低缓冲的负荷
+
+
+##BitMap
+
+[经典算法BitMap](http://www.jianshu.com/p/6082a2f7df8e)
+
+##单例Double Checked Locking
+
+[单例Double Checked Locking](http://www.race604.com/java-double-checked-singleton/?hmsr=toutiao.io&utm_medium=toutiao.io&utm_source=toutiao.io)
