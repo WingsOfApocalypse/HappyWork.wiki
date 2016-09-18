@@ -153,6 +153,7 @@ class MyClass {
 * 类锁其实并不存在，只是一个便于理解而抽象出来的一个概念
 * 类锁实际上就是对象锁实现的，当虚拟机加载一个class文件的时候，就会创建一个java.lang.Class类的实例，类锁即是锁住了这个java.lang.Class对象
 * 类锁主要作用于类的静态成员变量和静态方法，由第二条性质可知每个类的类锁肯定是唯一的
+* **类锁和对象锁是两种锁，并不是说获取了类锁之后该类的对象锁就获取不到了，即是即便某类的类锁被某个对象持有了，但是并不影响其他该类对象的对象锁获取**
 
 ###自旋锁
 * 共享数据锁的状态只会持续很短的时间，为了这么一小段时间而去挂起和恢复线程的消耗有些浪费资源，所以这里做了一个处理，让后面请求锁的线程稍微等待一会，等待中并不放弃处理器的执行权利，看看持有锁的线程是否有快速释放的，这个等待过程，就需要让线程进行一个忙循环，也就是自旋操作
@@ -814,3 +815,5 @@ args(net.aazj.pojo.User)  //参数为User类型的方法
 ##单例Double Checked Locking
 
 [单例Double Checked Locking](http://www.race604.com/java-double-checked-singleton/?hmsr=toutiao.io&utm_medium=toutiao.io&utm_source=toutiao.io)
+
+[Double-checked-locking#Usage\_in\_Java](https://en.wikipedia.org/wiki/Double-checked_locking#Usage\_in_Java)
