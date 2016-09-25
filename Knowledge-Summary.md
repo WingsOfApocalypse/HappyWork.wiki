@@ -801,6 +801,8 @@ args(net.aazj.pojo.User)  //参数为User类型的方法
 
 [Ketama一致性Hash算法实现](http://langyu.iteye.com/blog/684087)
 
+[一致性hash算法在分布式系统中的应用](http://blog.codinglabs.org/articles/consistent-hashing.html)
+
 ###判断Hash算法好坏的四个定义
 
 * 平衡性(Balance)：平衡性是指哈希的结果能够尽可能分布到所有的缓存中去，这样可以使得所有的缓冲空间都得到利用。很多哈希算法都能够满足这一条件；
@@ -826,6 +828,9 @@ args(net.aazj.pojo.User)  //参数为User类型的方法
 
 [桥接模式](http://www.cnblogs.com/houleixx/archive/2008/02/23/1078877.html)
 
+###装饰模式
+[装饰模式](http://www.cnblogs.com/java-my-life/archive/2012/04/20/2455726.html)
+
 ##IO和NIO
 
 [NIO与IO的区别](https://my.oschina.net/u/2001537/blog/353035)
@@ -846,6 +851,9 @@ args(net.aazj.pojo.User)  //参数为User类型的方法
 ###如何确定线程数
 
 [如何确定线程数](http://blog.csdn.net/liu765023051/article/details/42103753)
+
+###多线程下载文件
+[多线程下载文件](http://blog.sina.com.cn/s/blog_604da7ed0102w4qm.html)
 
 ##系统架构
 
