@@ -62,7 +62,7 @@ compare And Swap，memcached中的原子性操作的实现原理
 
 * ? extends Object可以用于方法返回，因为执行get操作时编译器可以将所有子类向上转型为Object，即返回时编译器可以将返回的类型转换为Object，但该种上届表示不能用于方法入参，因为对于add(? extends Object)有可能会出现的情况是add(String)，由于超类Object不能直接向下转型为String即编译的时候编译器并不知道参数是什么类型，所以会报错
 * ? super Object可以用于方法入参，但不能用于方法返回，原理同上
-* 泛型方法public <T> T get(T param)
+* 泛型方法public \<T\> T get(T param)
 
 ##final以及编译时常量
 
@@ -84,7 +84,7 @@ System.out.println((a == f));
 
 ```
 true
-flase
+false
 true
 ```
 * 这是因为当final变量是基本数据类型以及String类型时，如果在编译期间能知道它的确切值，则编译器会把它当做编译期常量使用。也就是说在用到该final变量的地方，相当于直接访问的这个常量，不需要在运行时确定。由于变量b被final修饰，因此会被当做编译器常量，所以在使用到b的地方会直接将变量b替换为它的值。
@@ -149,6 +149,7 @@ class MyClass {
 * 对象级别的锁主要作用于类的非静态成员变量以及非静态方法，对象锁是属于一个对象的
 * 对于`synchronized(this)`这种静态代码块来说，加的即是对象锁
 * 同步方法和同步代码块存在的意义各有不同，同步方法只要没获取到对象锁，整个方法的进入都会被阻塞，而代码块存在的意义即是在某种需要的情景下并发线程可以自由进入方法，方法中仅有一段代码块需要对并发进行资源控制，无疑提高了性能，但并不是说同步方法就没有存在的必要了，需要根据不同情况判断使用同步方法还是同步代码块
+
 ###类锁
 * 类锁其实并不存在，只是一个便于理解而抽象出来的一个概念
 * 类锁实际上就是对象锁实现的，当虚拟机加载一个class文件的时候，就会创建一个java.lang.Class类的实例，类锁即是锁住了这个java.lang.Class对象
@@ -812,8 +813,40 @@ args(net.aazj.pojo.User)  //参数为User类型的方法
 
 [经典算法BitMap](http://www.jianshu.com/p/6082a2f7df8e)
 
-##单例Double Checked Locking
+##设计模式
+###单例模式
+
+####Double Checked Locking
 
 [单例Double Checked Locking](http://www.race604.com/java-double-checked-singleton/?hmsr=toutiao.io&utm_medium=toutiao.io&utm_source=toutiao.io)
 
 [Double-checked-locking#Usage\_in\_Java](https://en.wikipedia.org/wiki/Double-checked_locking#Usage\_in_Java)
+
+###桥接模式
+
+[桥接模式](http://www.cnblogs.com/houleixx/archive/2008/02/23/1078877.html)
+
+##IO和NIO
+
+[NIO与IO的区别](https://my.oschina.net/u/2001537/blog/353035)
+
+##Redis
+[RBD与AOF持久化对比](http://www.cnblogs.com/rollenholt/p/3874443.html)
+
+##分布式开放消息系统(RocketMQ)的原理与实践
+
+[RocketMQ](http://www.jianshu.com/p/453c6e7ff81c)
+
+##MySQL
+
+[MySQL索引背后的数据结构及算法原理](http://www.kancloud.cn/kancloud/theory-of-mysql-index/41857)
+
+##线程
+
+###如何确定线程数
+
+[如何确定线程数](http://blog.csdn.net/liu765023051/article/details/42103753)
+
+##系统架构
+
+[系统架构设计理论与原则](http://www.cnblogs.com/jeffwongishandsome/p/talk-about-arch-design-and-load-balance-and-hign-availability-in-system-architecture.html)
