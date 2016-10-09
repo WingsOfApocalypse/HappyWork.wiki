@@ -54,9 +54,15 @@ compare And Swap，memcached中的原子性操作的实现原理
 * ABA问题，加版本号解决
 * 详情见[Java CAS原理](http://blog.csdn.net/hsuxu/article/details/9467651)
 
-##ConcurrentHashMap线程安全原理
+##ConcurrentHashMap
+
+###线程安全原理
 
 * 核心思想是引入了一个分段锁的概念，将整个Map拆分为N个分段，以Key.hashCode()来决定将key放入那个分段中，当put时，根据key决定对哪个分段进行操作，对每个分段加锁保证线程安全
+
+###源码分析
+
+[ConcurrentHashMap源码分析](http://www.cnblogs.com/ITtangtang/p/3948786.html)
 
 ##泛型
 
@@ -184,6 +190,11 @@ class MyClass {
 1. 等待可中断，当持有锁的线程长期不释放的时候，正在等待的线程可以选择放弃等待，改为处理其他事情；
 2. 可以实现公平锁，公平锁指多个线程在等待同一个锁时，必须按照申请锁的顺序依次获得锁，synchronized是非公平锁，ReentrantLock默认也是非公平的，只不过可以通过构造函数来制定实现公平锁；
 3. 锁绑定多个条件，ReentrantLock对象可以同时绑定多个Condition对象，在synchronized中，锁对象的wait/notify/notifyall方法可以实现一个隐含的条件，如果要多一个条件关联的时候，就需要额外的增加一个锁；
+
+###ReentrantLock的具体用法
+[ReentratLock的各种用法示例](http://blog.csdn.net/woaieillen/article/details/8046876)
+
+[lock,tryLock,lockInterruptibly的区别](http://www.zhihu.com/question/36771163)
 
 
 ##注解
@@ -838,6 +849,10 @@ args(net.aazj.pojo.User)  //参数为User类型的方法
 ##Redis
 [RBD与AOF持久化对比](http://www.cnblogs.com/rollenholt/p/3874443.html)
 
+##memcached
+
+[memcached底层工作原理](http://blog.163.com/czg_e/blog/static/4610456120114755125970/)
+
 ##分布式开放消息系统(RocketMQ)的原理与实践
 
 [RocketMQ](http://www.jianshu.com/p/453c6e7ff81c)
@@ -845,6 +860,10 @@ args(net.aazj.pojo.User)  //参数为User类型的方法
 ##MySQL
 
 [MySQL索引背后的数据结构及算法原理](http://www.kancloud.cn/kancloud/theory-of-mysql-index/41857)
+
+[SQL优化大全](http://blog.csdn.net/hguisu/article/details/5731629)
+
+[MYSQL MVCC实现及其机制](http://www.cnblogs.com/perfectdesign/archive/2009/12/05/1617508.html)
 
 ##线程
 
@@ -858,3 +877,30 @@ args(net.aazj.pojo.User)  //参数为User类型的方法
 ##系统架构
 
 [系统架构设计理论与原则](http://www.cnblogs.com/jeffwongishandsome/p/talk-about-arch-design-and-load-balance-and-hign-availability-in-system-architecture.html)
+
+##JVM
+
+[JVM总结](http://blog.csdn.net/willfcareer/article/details/5910557)
+
+##序列化
+
+###序列化(Serializable详解)
+
+*  序列化会忽略静态变量，即序列化不保存静态变量的状态。静态成员属于类级别的，所以不能序列化。即 序列化的是对象的状态不是类的状态。这里的不能序列化的意思，是序列化信息中不包含这个静态成员域
+*  当一个对象的实例变量引用其他对象，序列化该对象时也把引用对象进行序列化
+*  static,transient后的变量不能被序列化
+
+[JAVA序列化Serializable详解](http://www.2cto.com/kf/201405/305380.html)
+
+###Enum序列化
+[Enum序列化的特点](http://mysun.iteye.com/blog/1581119)
+
+##SpringMVC
+
+###SpringMVC流程以及原理
+
+[SpringMVC控制框架的流程及原理](http://www.cnblogs.com/tomlxq/p/5525676.html)
+
+##JAVA阻塞队列
+
+[java并发编程：阻塞队列](http://www.cnblogs.com/dolphin0520/p/3932906.html)
